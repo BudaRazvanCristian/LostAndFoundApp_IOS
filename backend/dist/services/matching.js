@@ -321,13 +321,15 @@ const scorePostMatch = (a, b) => {
 };
 exports.scorePostMatch = scorePostMatch;
 /**
- * Ranks candidate posts against `post`. Only opposite-status posts from other users
- * with a score of at least `minScore` are returned, best first.
+ * Ranks candidate posts against `post` (which may itself be returned). Only active
+ * (not returned) opposite-status posts from other users with a score of at least
+ * `minScore` are returned, best first.
  */
 const rankMatches = (post, candidates, { limit = 5, minScore = exports.MIN_MATCH_SCORE } = {}) => {
     const postId = (0, exports.getPostId)(post);
     const ownerId = (0, exports.getOwnerId)(post);
     return candidates
+        .filter((candidate) => !candidate.isResolved)
         .filter((candidate) => candidate.status !== post.status)
         .filter((candidate) => (0, exports.getPostId)(candidate) !== postId)
         .filter((candidate) => !ownerId || (0, exports.getOwnerId)(candidate) !== ownerId)

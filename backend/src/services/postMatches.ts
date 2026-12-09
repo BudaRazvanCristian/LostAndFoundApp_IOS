@@ -25,6 +25,7 @@ export const findMatchesForPost = async (
 
   const candidates = (await Post.find({
     status: oppositeStatus,
+    isResolved: { $ne: true },
     ...(ownerId ? { userId: { $ne: ownerId } } : {}),
   })
     .select("-imageUri")

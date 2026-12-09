@@ -48,6 +48,10 @@ const DetailsScreen: React.FC<DetailsScreenProps> = ({ navigation, route }) => {
     return Boolean(user?.id && item.userId && user.id === item.userId);
   }, [item.userId, user?.id]);
 
+  const [isResolved, setIsResolved] = useState(Boolean(item.isResolved));
+  const [resolvedAt, setResolvedAt] = useState<string | null>(item.resolvedAt ?? null);
+  const [isUpdatingResolved, setIsUpdatingResolved] = useState(false);
+
   const [matches, setMatches] = useState<PostMatch[]>([]);
   const [isLoadingMatches, setIsLoadingMatches] = useState(false);
   const [matchesError, setMatchesError] = useState<string | null>(null);
@@ -71,8 +75,64 @@ const DetailsScreen: React.FC<DetailsScreenProps> = ({ navigation, route }) => {
     loadMatches().catch(() => undefined);
   }, [loadMatches]);
 
-  // Owners always see the section (with an empty state); others only when there is something to show.
-  const showMatchesSection = Boolean(user) && (isOwner || isLoadingMatches || matches.length > 0);
+  const updateResolved = async (resolved: boolean) => {
+    try {
+      setIsUpdatingResolved(true);
+      const updated = await apiService.setPostResolved(item.id, resolved);
+      setIsResolved(Boolean(updated.isResolved));
+      setResolvedAt(updated.resolvedAt ?? null);
+      navigation.setParams({
+        item: {
+          ...item,
+          isResolved: updated.isResolved,
+          resolvedAt: updated.resolvedAt,
+        },
+      });
+      await refreshItems();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Failed to update post";
+      Alert.alert("Update failed", message);
+    } finally {
+      setIsUpdatingResolved(false);
+    }
+  };
+
+  const handleToggleResolved = () => {
+    if (isResolved) {
+      Alert.alert(
+        "Mark as not returned",
+        "The post will be visible again in the lists and in possible matches.",
+        [
+          { text: "Cancel", style: "cancel" },
+          { text: "Mark as active", onPress: () => updateResolved(false) },
+        ],
+      );
+      return;
+    }
+
+    Alert.alert(
+      "Mark as returned",
+      item.status === "Lost"
+        ? "Did you get your item back? The post will be hidden from the lists."
+        : "Did the item reach its owner? The post will be hidden from the lists.",
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Yes, returned", onPress: () => updateResolved(true) },
+      ],
+    );
+  };
+
+  const resolvedDateLabel = useMemo(() => {
+    if (!resolvedAt) return null;
+    const parsed = new Date(resolvedAt);
+    return Number.isNaN(parsed.getTime())
+      ? null
+      : parsed.toLocaleDateString(undefined, {
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+        });
+  }, [resolvedAt]);
 
   const handleEdit = () => {
     navigation.navigate("EditPost", { item });
@@ -165,13 +225,26 @@ const DetailsScreen: React.FC<DetailsScreenProps> = ({ navigation, route }) => {
             <Ionicons name="chevron-back" size={20} color={colors.text} />
           </Pressable>
 
-          <View style={styles.statusBadge}>
-            <Text style={styles.statusBadgeText}>{item.status}</Text>
+          <View style={[styles.statusBadge, isResolved && styles.statusBadgeResolved]}>
+            <Text style={styles.statusBadgeText}>{isResolved ? "Returned" : item.status}</Text>
           </View>
         </View>
 
         <View style={styles.card}>
           <Text style={styles.title}>{item.title}</Text>
+
+          {isResolved && (
+            <View style={styles.resolvedBanner}>
+              <Ionicons name="checkmark-circle" size={22} color={colors.primaryDark} />
+              <View style={styles.resolvedBannerText}>
+                <Text style={styles.resolvedTitle}>Returned to its owner</Text>
+                <Text style={styles.resolvedSubtitle}>
+                  {resolvedDateLabel ? `Marked as returned on ${resolvedDateLabel}. ` : ""}
+                  This post is no longer shown in the lists.
+                </Text>
+              </View>
+            </View>
+          )}
 
           <View style={styles.metaRow}>
             <View style={styles.metaChip}>
@@ -187,55 +260,57 @@ const DetailsScreen: React.FC<DetailsScreenProps> = ({ navigation, route }) => {
           <View style={styles.infoGrid}>
             <InfoCard label="Status" value={item.status} style={styles.infoCard} />
             <InfoCard label="Date" value={item.date} style={styles.infoCard} />
-                <InfoCard label="Owner" value={item.ownerName} style={styles.infoCard} />
-                <InfoCard label="Phone" value={item.phoneNumber} style={styles.infoCard} />
-                <InfoCard label="Category" value={item.category} style={styles.infoCard} />
+            <InfoCard label="Owner" value={item.ownerName} style={styles.infoCard} />
+            <InfoCard label="Phone" value={item.phoneNumber} style={styles.infoCard} />
+            <InfoCard label="Category" value={item.category} style={styles.infoCard} />
           </View>
 
           <Text style={styles.sectionTitle}>Description</Text>
           <Text style={styles.description}>{item.description}</Text>
 
-          {showMatchesSection && (
-            <View style={styles.matchesSection}>
-              <View style={styles.matchesHeader}>
-                <Ionicons name="sparkles" size={16} color={colors.primaryDark} />
-                <Text style={styles.matchesTitle}>
-                  {isOwner ? "Possible matches for your item" : `Similar ${oppositeStatus.toLowerCase()} reports`}
+          <View style={styles.matchesSection}>
+            <View style={styles.matchesHeader}>
+              <Ionicons name="sparkles" size={16} color={colors.primaryDark} />
+              <Text style={styles.matchesTitle}>
+                {isOwner ? "Possible matches for your item" : "Possible matches"}
+              </Text>
+            </View>
+            <Text style={styles.matchesHint}>
+              Compared automatically using the AI photo analysis, color, brand, location and date.
+            </Text>
+
+            {isLoadingMatches && matches.length === 0 ? (
+              <View style={styles.matchesState}>
+                <ActivityIndicator color={colors.primary} />
+                <Text style={styles.matchesStateText}>
+                  Looking for {oppositeStatus.toLowerCase()} items...
                 </Text>
               </View>
-              <Text style={styles.matchesHint}>
-                Compared automatically using the AI photo analysis, color, brand, location and date.
-              </Text>
-
-              {isLoadingMatches && matches.length === 0 ? (
-                <View style={styles.matchesState}>
-                  <ActivityIndicator color={colors.primary} />
-                  <Text style={styles.matchesStateText}>Looking for {oppositeStatus.toLowerCase()} items...</Text>
-                </View>
-              ) : matchesError ? (
-                <View style={styles.matchesState}>
-                  <Text style={styles.matchesStateText}>Could not load matches.</Text>
-                  <Pressable onPress={() => loadMatches()} style={styles.retryButton}>
-                    <Text style={styles.retryButtonText}>Try again</Text>
-                  </Pressable>
-                </View>
-              ) : matches.length === 0 ? (
-                <View style={styles.matchesState}>
-                  <Text style={styles.matchesStateText}>
-                    No similar {oppositeStatus.toLowerCase()} items yet. You will get a notification when one is posted.
-                  </Text>
-                </View>
-              ) : (
-                matches.map((match) => (
-                  <MatchCard
-                    key={match.item.id}
-                    match={match}
-                    onPress={() => navigation.push("Details", { item: match.item })}
-                  />
-                ))
-              )}
-            </View>
-          )}
+            ) : matchesError ? (
+              <View style={styles.matchesState}>
+                <Text style={styles.matchesStateText}>Could not load matches.</Text>
+                <Pressable onPress={() => loadMatches()} style={styles.retryButton}>
+                  <Text style={styles.retryButtonText}>Try again</Text>
+                </Pressable>
+              </View>
+            ) : matches.length === 0 ? (
+              <View style={styles.matchesState}>
+                <Ionicons name="search-outline" size={20} color={colors.textSubtle} />
+                <Text style={styles.matchesStateText}>
+                  There are no possible matches for this item yet.
+                  {isOwner && !isResolved ? " You will get a notification when one is posted." : ""}
+                </Text>
+              </View>
+            ) : (
+              matches.map((match) => (
+                <MatchCard
+                  key={match.item.id}
+                  match={match}
+                  onPress={() => navigation.push("Details", { item: match.item })}
+                />
+              ))
+            )}
+          </View>
 
           {typeof item.latitude === "number" && typeof item.longitude === "number" && (
             <>
@@ -258,7 +333,10 @@ const DetailsScreen: React.FC<DetailsScreenProps> = ({ navigation, route }) => {
                   >
                     {Marker ? (
                       <Marker
-                        coordinate={{ latitude: item.latitude, longitude: item.longitude }}
+                        coordinate={{
+                          latitude: item.latitude,
+                          longitude: item.longitude,
+                        }}
                         title={item.title}
                         description={item.location}
                       />
@@ -293,7 +371,7 @@ const DetailsScreen: React.FC<DetailsScreenProps> = ({ navigation, route }) => {
             </View>
           </View>
 
-          {!isOwner && (
+          {!isOwner && !isResolved && (
             <AppButton
               title={isContacting ? "Opening chat..." : "Contact owner"}
               onPress={handleContactOwner}
@@ -304,6 +382,19 @@ const DetailsScreen: React.FC<DetailsScreenProps> = ({ navigation, route }) => {
 
           {isOwner && (
             <>
+              <AppButton
+                title={
+                  isUpdatingResolved
+                    ? "Saving..."
+                    : isResolved
+                    ? "Mark as not returned"
+                    : "Mark as returned"
+                }
+                onPress={handleToggleResolved}
+                variant={isResolved ? "secondary" : "primary"}
+                disabled={isUpdatingResolved || isDeleting}
+                style={styles.primaryButton}
+              />
               <AppButton
                 title="Edit post"
                 onPress={handleEdit}
@@ -370,6 +461,34 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 999,
     backgroundColor: colors.overlay,
+  },
+  statusBadgeResolved: {
+    backgroundColor: colors.primaryDark,
+  },
+  resolvedBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    backgroundColor: colors.primarySoft,
+    borderWidth: 1,
+    borderColor: colors.primaryLight,
+    borderRadius: radii.lg,
+    padding: spacing.md,
+    marginBottom: spacing.lg,
+  },
+  resolvedBannerText: {
+    flex: 1,
+  },
+  resolvedTitle: {
+    fontSize: 15,
+    fontWeight: "800",
+    color: colors.primaryDark,
+    marginBottom: 2,
+  },
+  resolvedSubtitle: {
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.textSecondary,
   },
   statusBadgeText: {
     color: colors.surface,

@@ -26,6 +26,7 @@ export interface MatchablePost {
   date?: string | null;
   createdAt?: Date | string | null;
   aiAnalysis?: Partial<ItemAiAnalysis> | null;
+  isResolved?: boolean | null;
 }
 
 export interface MatchSignal {
@@ -416,8 +417,9 @@ export interface RankedMatch<T extends MatchablePost> extends MatchResult {
 }
 
 /**
- * Ranks candidate posts against `post`. Only opposite-status posts from other users
- * with a score of at least `minScore` are returned, best first.
+ * Ranks candidate posts against `post` (which may itself be returned). Only active
+ * (not returned) opposite-status posts from other users with a score of at least
+ * `minScore` are returned, best first.
  */
 export const rankMatches = <T extends MatchablePost>(
   post: MatchablePost,
@@ -428,6 +430,7 @@ export const rankMatches = <T extends MatchablePost>(
   const ownerId = getOwnerId(post);
 
   return candidates
+    .filter((candidate) => !candidate.isResolved)
     .filter((candidate) => candidate.status !== post.status)
     .filter((candidate) => getPostId(candidate) !== postId)
     .filter((candidate) => !ownerId || getOwnerId(candidate) !== ownerId)

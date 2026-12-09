@@ -11,6 +11,15 @@ import { API_URL, getDevApiUrlCandidates } from "../config/api";
 
 const API_BASE_URLS = __DEV__ ? getDevApiUrlCandidates() : [API_URL];
 
+export const SESSION_EXPIRED_MESSAGE = "Your session has expired. Please log in again.";
+
+// Called when the server rejects the stored token (401), so the app can log the user out.
+let unauthorizedHandler: (() => void) | null = null;
+
+export const setUnauthorizedHandler = (handler: (() => void) | null): void => {
+  unauthorizedHandler = handler;
+};
+
 // Helper to get JWT token from storage
 const getAuthToken = async (): Promise<string | null> => {
   return AsyncStorage.getItem("authToken").catch((error) => {
@@ -51,6 +60,11 @@ const apiCall = async (
 
       const raw = await response.text();
       const data: unknown = raw ? JSON.parse(raw) : {};
+
+      if (requireAuth && response.status === 401) {
+        unauthorizedHandler?.();
+        throw new Error(SESSION_EXPIRED_MESSAGE);
+      }
 
       if (!response.ok) {
         const errorMessage =
@@ -374,6 +388,33 @@ export const getPostMatches = async (postId: string): Promise<PostMatch[]> => {
     score: Number(match.score) || 0,
     reasons: Array.isArray(match.reasons) ? match.reasons : [],
   }));
+};
+
+export const setPostResolved = async (postId: string, resolved: boolean): Promise<Item> => {
+  const data = await apiCall(
+    `/posts/posts/${postId}/resolve`,
+    {
+      method: "PUT",
+      body: JSON.stringify({ resolved }),
+    },
+    true,
+  );
+
+  return mapPostToItem(data.post);
+};
+
+export interface PostStats {
+  returned: number;
+  active: number;
+}
+
+export const getPostStats = async (): Promise<PostStats> => {
+  const data = await apiCall("/posts/stats", { method: "GET" }, false);
+
+  return {
+    returned: Number(data.returned) || 0,
+    active: Number(data.active) || 0,
+  };
 };
 
 export const deletePost = async (postId: string): Promise<void> => {

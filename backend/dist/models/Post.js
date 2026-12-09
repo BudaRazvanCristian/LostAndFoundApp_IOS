@@ -107,12 +107,21 @@ const PostSchema = new mongoose_1.Schema({
         },
         default: null,
     },
+    isResolved: {
+        type: Boolean,
+        default: false,
+    },
+    resolvedAt: {
+        type: Date,
+        default: null,
+    },
 }, {
     timestamps: true,
 });
 // Index for queries
 PostSchema.index({ userId: 1 });
 PostSchema.index({ status: 1 });
+PostSchema.index({ isResolved: 1, status: 1 });
 PostSchema.index({ createdAt: -1 });
 exports.default = mongoose_1.default.model("Post", PostSchema);
 //# sourceMappingURL=Post.js.map

@@ -15,6 +15,8 @@ export interface IPost extends Document {
     phoneNumber: string;
     imageUri: string;
     aiAnalysis?: ItemAiAnalysis | null;
+    isResolved: boolean;
+    resolvedAt: Date | null;
     createdAt: Date;
     updatedAt: Date;
 }

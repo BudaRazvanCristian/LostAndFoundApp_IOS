@@ -18,6 +18,7 @@ const findMatchesForPost = async (post, options = {}) => {
     const ownerId = (0, matching_1.getOwnerId)(post);
     const candidates = (await Post_1.default.find({
         status: oppositeStatus,
+        isResolved: { $ne: true },
         ...(ownerId ? { userId: { $ne: ownerId } } : {}),
     })
         .select("-imageUri")

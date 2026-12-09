@@ -120,7 +120,20 @@ assert.deepStrictEqual(
   "Ranking should keep only other users' Found posts that match, best first",
 );
 
-// 9. Posts with no comparable information never match.
+// 9. Returned items are never suggested, but a returned post still shows its own matches.
+const returnedFoundBackpack = post({ ...foundNikeBackpack, _id: "returned", isResolved: true });
+assert.deepStrictEqual(
+  rankMatches(lostNikeBackpack, [returnedFoundBackpack]),
+  [],
+  "Returned posts must not be suggested as matches",
+);
+assert.deepStrictEqual(
+  rankMatches({ ...lostNikeBackpack, isResolved: true }, [foundNikeBackpack]).map((match) => match.post),
+  [foundNikeBackpack],
+  "A returned post should still list its matches",
+);
+
+// 10. Posts with no comparable information never match.
 assert.strictEqual(scorePostMatch(post({ title: "Test" }), post({ status: "Found", title: "Tete" })).score, 0);
 
 console.log("Matching checks passed.");

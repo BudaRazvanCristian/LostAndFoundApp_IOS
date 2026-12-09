@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useContext, useEffect, useRef, useState } from "react";
+import { Alert } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as apiService from "../services/apiService";
 import { registerForPushNotificationsAsync } from "../services/notificationsService";
@@ -22,6 +23,24 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
+/** True when the JWT's `exp` claim is in the past. Unreadable tokens are left to the server to judge. */
+const isTokenExpired = (token: string): boolean => {
+  try {
+    const payloadPart = token.split(".")[1];
+    if (!payloadPart || typeof atob !== "function") return false;
+    const base64 = payloadPart.replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
+    const payload = JSON.parse(atob(padded)) as { exp?: number };
+    return typeof payload.exp === "number" && payload.exp * 1000 <= Date.now();
+  } catch {
+    return false;
+  }
+};
+
+const clearStoredSession = async () => {
+  await AsyncStorage.multiRemove(["currentUser", "authToken"]);
+};
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -44,9 +63,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         const parsed = JSON.parse(storedUser) as AuthUser;
 
-        if (!parsed?.token || parsed.token !== storedToken) {
-          await AsyncStorage.removeItem("currentUser");
-          await AsyncStorage.removeItem("authToken");
+        if (!parsed?.token || parsed.token !== storedToken || isTokenExpired(storedToken)) {
+          await clearStoredSession();
           setUser(null);
           return;
         }
@@ -62,6 +80,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
 
     restoreSession();
+  }, []);
+
+  // If the server rejects the token while the app is open, log out once and explain why.
+  const isHandlingExpiryRef = useRef(false);
+  useEffect(() => {
+    apiService.setUnauthorizedHandler(() => {
+      if (isHandlingExpiryRef.current) return;
+      isHandlingExpiryRef.current = true;
+
+      clearStoredSession()
+        .catch(() => undefined)
+        .finally(() => {
+          setUser(null);
+          Alert.alert("Session expired", apiService.SESSION_EXPIRED_MESSAGE, [
+            { text: "OK", onPress: () => (isHandlingExpiryRef.current = false) },
+          ]);
+        });
+    });
+
+    return () => apiService.setUnauthorizedHandler(null);
   }, []);
 
   useEffect(() => {

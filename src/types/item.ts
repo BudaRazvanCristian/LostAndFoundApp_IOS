@@ -19,4 +19,7 @@ export interface Item {
   // Owner phone number (required for contact)
   phoneNumber: string;
   aiAnalysis?: ItemAiAnalysis | null;
+  // True once the owner marked the item as returned; hidden from public lists.
+  isResolved?: boolean;
+  resolvedAt?: string | null;
 }

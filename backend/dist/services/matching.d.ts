@@ -24,6 +24,7 @@ export interface MatchablePost {
     date?: string | null;
     createdAt?: Date | string | null;
     aiAnalysis?: Partial<ItemAiAnalysis> | null;
+    isResolved?: boolean | null;
 }
 export interface MatchSignal {
     key: MatchSignalKey;
@@ -49,8 +50,9 @@ export interface RankedMatch<T extends MatchablePost> extends MatchResult {
     post: T;
 }
 /**
- * Ranks candidate posts against `post`. Only opposite-status posts from other users
- * with a score of at least `minScore` are returned, best first.
+ * Ranks candidate posts against `post` (which may itself be returned). Only active
+ * (not returned) opposite-status posts from other users with a score of at least
+ * `minScore` are returned, best first.
  */
 export declare const rankMatches: <T extends MatchablePost>(post: MatchablePost, candidates: T[], { limit, minScore }?: {
     limit?: number;

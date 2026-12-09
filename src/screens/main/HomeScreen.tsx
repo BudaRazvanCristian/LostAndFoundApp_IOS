@@ -1,4 +1,4 @@
-import React, { useCallback } from "react";
+import React, { useCallback, useState } from "react";
 import { FlatList, StyleSheet, Text, TouchableOpacity, View, ScrollView } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
@@ -8,6 +8,7 @@ import ItemCard from "../../components/ItemCard";
 import ScreenContainer from "../../components/ScreenContainer";
 import { colors } from "../../constants/colors";
 import { useItems } from "../../context/ItemsContext";
+import { getPostStats } from "../../services/apiService";
 import { spacing, shadows } from "../../constants/spacing";
 import { Item } from "../../types/item";
 import type { MainStackParamList } from "../../navigation/MainNavigator";
@@ -15,10 +16,14 @@ import type { MainStackParamList } from "../../navigation/MainNavigator";
 const HomeScreen: React.FC = () => {
   const { lostItems, foundItems, refreshItems } = useItems();
   const navigation = useNavigation<NativeStackNavigationProp<MainStackParamList>>();
+  const [returnedCount, setReturnedCount] = useState(0);
 
   useFocusEffect(
     useCallback(() => {
       refreshItems().catch(() => undefined);
+      getPostStats()
+        .then((stats) => setReturnedCount(stats.returned))
+        .catch(() => undefined);
     }, [refreshItems]),
   );
 
@@ -50,6 +55,16 @@ const HomeScreen: React.FC = () => {
             <Ionicons name="notifications" size={20} color={colors.primary} />
           </TouchableOpacity>
         </View>
+
+        {returnedCount > 0 && (
+          <View style={styles.returnedBanner}>
+            <Ionicons name="heart-circle" size={26} color={colors.primaryDark} />
+            <Text style={styles.returnedText}>
+              <Text style={styles.returnedCount}>{returnedCount}</Text>
+              {returnedCount === 1 ? " item is" : " items are"} back with their owners thanks to the community
+            </Text>
+          </View>
+        )}
 
         {/* Your Lost Items */}
         <View style={styles.section}>
@@ -152,6 +167,29 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderWidth: 1,
     borderColor: colors.border,
+  },
+  returnedBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    marginHorizontal: spacing.xxxl,
+    marginBottom: spacing.xl,
+    padding: spacing.md,
+    borderRadius: 16,
+    backgroundColor: colors.primarySoft,
+    borderWidth: 1,
+    borderColor: colors.primaryLight,
+  },
+  returnedText: {
+    flex: 1,
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.textSecondary,
+  },
+  returnedCount: {
+    fontSize: 15,
+    fontWeight: "800",
+    color: colors.primaryDark,
   },
   section: {
     marginBottom: spacing.xxl,

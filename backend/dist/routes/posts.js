@@ -92,8 +92,12 @@ router.post("/analyze-image", auth_1.verifyToken, async (req, res) => {
 // GET ALL POSTS
 router.get("/", async (req, res) => {
     try {
-        const { status, category, title, date, location } = req.query;
+        const { status, category, title, date, location, includeResolved } = req.query;
         let query = {};
+        // Returned items are hidden from public lists unless explicitly requested.
+        if (includeResolved !== "true") {
+            query.isResolved = { $ne: true };
+        }
         if (status) {
             query.status = status;
         }
@@ -124,7 +128,21 @@ router.get("/", async (req, res) => {
         return res.status(500).json({ error: "Failed to fetch posts" });
     }
 });
-// GET USER POSTS
+// GET STATS - How many items are active and how many were returned to their owners.
+router.get("/stats", async (_req, res) => {
+    try {
+        const [returned, active] = await Promise.all([
+            Post_1.default.countDocuments({ isResolved: true }),
+            Post_1.default.countDocuments({ isResolved: { $ne: true } }),
+        ]);
+        return res.status(200).json({ returned, active });
+    }
+    catch (error) {
+        console.error("Post stats error:", error);
+        return res.status(500).json({ error: "Failed to load stats" });
+    }
+});
+// GET USER POSTS (includes returned items so the owner can still see them)
 router.get("/user/:userId", async (req, res) => {
     try {
         const { userId } = req.params;
@@ -179,6 +197,35 @@ router.get("/posts/:id/matches", auth_1.verifyToken, async (req, res) => {
     catch (error) {
         console.error("Post matches error:", error);
         return res.status(500).json({ error: "Failed to find matches" });
+    }
+});
+// MARK AS RETURNED - Owner marks the item as back with its owner (or undoes it).
+router.put("/posts/:id/resolve", auth_1.verifyToken, async (req, res) => {
+    try {
+        const { id } = req.params;
+        const resolved = req.body?.resolved !== false;
+        if (!mongoose_1.default.isValidObjectId(id)) {
+            return res.status(404).json({ error: "Post not found" });
+        }
+        const post = await Post_1.default.findById(id).select("userId");
+        if (!post) {
+            return res.status(404).json({ error: "Post not found" });
+        }
+        if (post.userId.toString() !== req.userId) {
+            return res.status(403).json({ error: "Only the author can change this post" });
+        }
+        const updatedPost = await Post_1.default.findByIdAndUpdate(id, { isResolved: resolved, resolvedAt: resolved ? new Date() : null }, { new: true });
+        return res.status(200).json({
+            message: resolved ? "Post marked as returned" : "Post marked as active",
+            post: {
+                id: updatedPost?._id,
+                ...updatedPost?.toObject(),
+            },
+        });
+    }
+    catch (error) {
+        console.error("Post resolve error:", error);
+        return res.status(500).json({ error: "Failed to update post" });
     }
 });
 // UPDATE POST

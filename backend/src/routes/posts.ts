@@ -117,9 +117,14 @@ router.post("/analyze-image", verifyToken, async (req: Request, res: Response) =
 // GET ALL POSTS
 router.get("/", async (req: Request, res: Response) => {
   try {
-    const { status, category, title, date, location } = req.query;
+    const { status, category, title, date, location, includeResolved } = req.query;
 
     let query: any = {};
+
+    // Returned items are hidden from public lists unless explicitly requested.
+    if (includeResolved !== "true") {
+      query.isResolved = { $ne: true };
+    }
 
     if (status) {
       query.status = status;
@@ -157,7 +162,22 @@ router.get("/", async (req: Request, res: Response) => {
   }
 });
 
-// GET USER POSTS
+// GET STATS - How many items are active and how many were returned to their owners.
+router.get("/stats", async (_req: Request, res: Response) => {
+  try {
+    const [returned, active] = await Promise.all([
+      Post.countDocuments({ isResolved: true }),
+      Post.countDocuments({ isResolved: { $ne: true } }),
+    ]);
+
+    return res.status(200).json({ returned, active });
+  } catch (error) {
+    console.error("Post stats error:", error);
+    return res.status(500).json({ error: "Failed to load stats" });
+  }
+});
+
+// GET USER POSTS (includes returned items so the owner can still see them)
 router.get("/user/:userId", async (req: Request, res: Response) => {
   try {
     const { userId } = req.params;
@@ -224,6 +244,45 @@ router.get("/posts/:id/matches", verifyToken, async (req: Request, res: Response
   } catch (error) {
     console.error("Post matches error:", error);
     return res.status(500).json({ error: "Failed to find matches" });
+  }
+});
+
+// MARK AS RETURNED - Owner marks the item as back with its owner (or undoes it).
+router.put("/posts/:id/resolve", verifyToken, async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const resolved = req.body?.resolved !== false;
+
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(404).json({ error: "Post not found" });
+    }
+
+    const post = await Post.findById(id).select("userId");
+
+    if (!post) {
+      return res.status(404).json({ error: "Post not found" });
+    }
+
+    if (post.userId.toString() !== req.userId) {
+      return res.status(403).json({ error: "Only the author can change this post" });
+    }
+
+    const updatedPost = await Post.findByIdAndUpdate(
+      id,
+      { isResolved: resolved, resolvedAt: resolved ? new Date() : null },
+      { new: true },
+    );
+
+    return res.status(200).json({
+      message: resolved ? "Post marked as returned" : "Post marked as active",
+      post: {
+        id: updatedPost?._id,
+        ...updatedPost?.toObject(),
+      },
+    });
+  } catch (error) {
+    console.error("Post resolve error:", error);
+    return res.status(500).json({ error: "Failed to update post" });
   }
 });
 

@@ -18,6 +18,9 @@ export interface IPost extends Document {
   phoneNumber: string;
   imageUri: string;
   aiAnalysis?: ItemAiAnalysis | null;
+  // Set by the owner once the item is back with its owner; hidden from public lists and matching.
+  isResolved: boolean;
+  resolvedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -96,6 +99,14 @@ const PostSchema = new Schema<IPost>(
       },
       default: null,
     },
+    isResolved: {
+      type: Boolean,
+      default: false,
+    },
+    resolvedAt: {
+      type: Date,
+      default: null,
+    },
   },
   {
     timestamps: true,
@@ -105,6 +116,7 @@ const PostSchema = new Schema<IPost>(
 // Index for queries
 PostSchema.index({ userId: 1 });
 PostSchema.index({ status: 1 });
+PostSchema.index({ isResolved: 1, status: 1 });
 PostSchema.index({ createdAt: -1 });
 
 export default mongoose.model<IPost>("Post", PostSchema);
