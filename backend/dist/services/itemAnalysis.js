@@ -247,6 +247,7 @@ const buildPrompt = (request) => {
         "Identify the most likely object type, brand, primary color, secondary colors, material, visible text or logos, and distinguishing features.",
         "Write a short, user-friendly description suitable for a post.",
         "Suggest a concise title and category.",
+        "suggestedCategory must be exactly one of: Electronics, Wallets & Cards, Keys, Documents, Bags, Clothing, Accessories, Jewelry, Pets, Other.",
         "Return ONLY a valid JSON object with the following keys:",
         "objectType, brand, primaryColor, secondaryColors, material, distinguishingFeatures, visibleText, shortDescription, suggestedTitle, suggestedCategory, confidence",
         "Use null for unknown scalar values and an empty array for unknown list values.",

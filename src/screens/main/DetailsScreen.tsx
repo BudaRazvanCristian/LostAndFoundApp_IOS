@@ -14,7 +14,6 @@ import {
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Ionicons } from "@expo/vector-icons";
 import AppButton from "../../components/AppButton";
-import InfoCard from "../../components/InfoCard";
 import MatchCard from "../../components/MatchCard";
 import type { PostMatch } from "../../types/match";
 import { colors } from "../../constants/colors";
@@ -136,6 +135,18 @@ const DetailsScreen: React.FC<DetailsScreenProps> = ({ navigation, route }) => {
           year: "numeric",
         });
   }, [resolvedAt]);
+
+  // The phone number stays hidden until someone asks for it, then a second tap calls it.
+  const [phoneVisible, setPhoneVisible] = useState(false);
+  const handlePhonePress = () => {
+    if (!phoneVisible) {
+      setPhoneVisible(true);
+      return;
+    }
+    Linking.openURL(`tel:${item.phoneNumber.replace(/[^+\d]/g, "")}`).catch(() => {
+      Alert.alert("Can't place a call", "Calling is not available on this device.");
+    });
+  };
 
   const handleEdit = () => {
     navigation.navigate("EditPost", { item });
@@ -269,21 +280,27 @@ const DetailsScreen: React.FC<DetailsScreenProps> = ({ navigation, route }) => {
 
           <View style={styles.metaRow}>
             <View style={styles.metaChip}>
-              <Text style={styles.metaChipLabel}>Category</Text>
-              <Text style={styles.metaChipValue}>{item.category}</Text>
+              <View style={styles.metaIcon}>
+                <Ionicons name="pricetag-outline" size={16} color={colors.primaryDark} />
+              </View>
+              <View style={styles.metaTextWrap}>
+                <Text style={styles.metaChipLabel}>Category</Text>
+                <Text style={styles.metaChipValue} numberOfLines={1}>
+                  {item.category}
+                </Text>
+              </View>
             </View>
             <View style={styles.metaChip}>
-              <Text style={styles.metaChipLabel}>Location</Text>
-              <Text style={styles.metaChipValue}>{item.location}</Text>
+              <View style={styles.metaIcon}>
+                <Ionicons name="calendar-outline" size={16} color={colors.primaryDark} />
+              </View>
+              <View style={styles.metaTextWrap}>
+                <Text style={styles.metaChipLabel}>{item.status === "Lost" ? "Lost on" : "Found on"}</Text>
+                <Text style={styles.metaChipValue} numberOfLines={1}>
+                  {item.date}
+                </Text>
+              </View>
             </View>
-          </View>
-
-          <View style={styles.infoGrid}>
-            <InfoCard label="Status" value={item.status} style={styles.infoCard} />
-            <InfoCard label="Date" value={item.date} style={styles.infoCard} />
-            <InfoCard label="Owner" value={item.ownerName} style={styles.infoCard} />
-            <InfoCard label="Phone" value={item.phoneNumber} style={styles.infoCard} />
-            <InfoCard label="Category" value={item.category} style={styles.infoCard} />
           </View>
 
           <Text style={styles.sectionTitle}>Description</Text>
@@ -409,6 +426,20 @@ const DetailsScreen: React.FC<DetailsScreenProps> = ({ navigation, route }) => {
             <View style={styles.ownerTextWrap}>
               <Text style={styles.ownerName}>{item.ownerName}</Text>
               <Text style={styles.ownerSubtitle}>Verified community member</Text>
+              {item.phoneNumber ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={phoneVisible ? `Call ${item.phoneNumber}` : "Show phone number"}
+                  onPress={handlePhonePress}
+                  disabled={isOwner}
+                  style={({ pressed }) => [styles.phoneButton, pressed && styles.mapActionPressed]}
+                >
+                  <Ionicons name="call" size={15} color={colors.primaryDark} />
+                  <Text style={styles.phoneButtonText}>
+                    {phoneVisible || isOwner ? item.phoneNumber : "Show number"}
+                  </Text>
+                </Pressable>
+              ) : null}
             </View>
           </View>
 
@@ -557,11 +588,25 @@ const styles = StyleSheet.create({
   },
   metaChip: {
     flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
     borderRadius: radii.lg,
     backgroundColor: colors.background,
     borderWidth: 1,
     borderColor: colors.borderSoft,
     padding: spacing.md,
+  },
+  metaIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: radii.full,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.primarySoft,
+  },
+  metaTextWrap: {
+    flex: 1,
   },
   metaChipLabel: {
     fontSize: 11,
@@ -569,22 +614,12 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     textTransform: "uppercase",
     letterSpacing: 0.5,
-    marginBottom: 4,
+    marginBottom: 2,
   },
   metaChipValue: {
     fontSize: 14,
     fontWeight: "700",
     color: colors.text,
-  },
-  infoGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-    marginBottom: spacing.lg,
-  },
-  infoCard: {
-    width: "48%",
-    marginBottom: spacing.md,
   },
   sectionTitle: {
     fontSize: 16,
@@ -775,6 +810,22 @@ const styles = StyleSheet.create({
   ownerSubtitle: {
     fontSize: 13,
     color: colors.textMuted,
+  },
+  phoneButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radii.full,
+    backgroundColor: colors.primarySoft,
+    alignSelf: "flex-start",
+    marginTop: spacing.sm,
+  },
+  phoneButtonText: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: colors.primaryDark,
   },
   primaryButton: {
     marginTop: spacing.xs,

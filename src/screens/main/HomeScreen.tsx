@@ -5,6 +5,7 @@ import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 
 import ItemCard from "../../components/ItemCard";
+import ItemCardSkeleton from "../../components/ItemCardSkeleton";
 import ScreenContainer from "../../components/ScreenContainer";
 import { colors } from "../../constants/colors";
 import { useItems } from "../../context/ItemsContext";
@@ -15,8 +16,23 @@ import { spacing, shadows } from "../../constants/spacing";
 import { Item } from "../../types/item";
 import type { MainStackParamList } from "../../navigation/MainNavigator";
 
+const SkeletonRow: React.FC = () => (
+  <View style={styles.skeletonRow}>
+    <ItemCardSkeleton />
+    <ItemCardSkeleton />
+    <ItemCardSkeleton />
+  </View>
+);
+
+const EmptyRow: React.FC<{ text: string }> = ({ text }) => (
+  <View style={styles.emptyRow}>
+    <Ionicons name="file-tray-outline" size={22} color={colors.textSubtle} />
+    <Text style={styles.emptyText}>{text}</Text>
+  </View>
+);
+
 const HomeScreen: React.FC = () => {
-  const { lostItems, foundItems, refreshItems } = useItems();
+  const { lostItems, foundItems, refreshItems, isLoading } = useItems();
   const navigation = useNavigation<NativeStackNavigationProp<MainStackParamList>>();
   const [returnedCount, setReturnedCount] = useState(0);
   const { userLocation } = useUserLocation();
@@ -88,6 +104,13 @@ const HomeScreen: React.FC = () => {
           <FlatList
             data={lostItems}
             keyExtractor={(item) => item.id}
+            ListEmptyComponent={
+              isLoading ? (
+                <SkeletonRow />
+              ) : (
+                <EmptyRow text="No lost items right now. New posts will show up here." />
+              )
+            }
             horizontal
             scrollEnabled={true}
             showsHorizontalScrollIndicator={false}
@@ -117,6 +140,13 @@ const HomeScreen: React.FC = () => {
           <FlatList
             data={foundItems}
             keyExtractor={(item) => item.id}
+            ListEmptyComponent={
+              isLoading ? (
+                <SkeletonRow />
+              ) : (
+                <EmptyRow text="No found items right now. New posts will show up here." />
+              )
+            }
             horizontal
             scrollEnabled={true}
             showsHorizontalScrollIndicator={false}
@@ -143,6 +173,28 @@ const HomeScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
+  skeletonRow: {
+    flexDirection: "row",
+    gap: spacing.md,
+  },
+  emptyRow: {
+    width: 320,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    padding: spacing.lg,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  emptyText: {
+    flex: 1,
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.textMuted,
+  },
   headerActions: {
     flexDirection: "row",
     gap: spacing.sm,

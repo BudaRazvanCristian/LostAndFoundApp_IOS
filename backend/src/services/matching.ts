@@ -261,6 +261,19 @@ const parseTime = (value: Date | string | null | undefined): number | null => {
   return Number.isFinite(time) ? time : null;
 };
 
+/**
+ * When the item was lost/found. Older posts have dates typed without a year ("9 Dec"),
+ * which JavaScript reads as 2001, so those borrow the year the post was created.
+ */
+const parseEventTime = (post: MatchablePost): number | null => {
+  const raw = post.date?.trim();
+  if (!raw) return null;
+  if (/\b\d{4}\b/.test(raw)) return parseTime(raw);
+  const created = parseTime(post.createdAt);
+  const year = new Date(created ?? Date.now()).getFullYear();
+  return parseTime(`${raw} ${year}`);
+};
+
 const formatDistance = (km: number): string => (km < 1 ? `${Math.round(km * 1000)} m apart` : `${km.toFixed(1)} km apart`);
 
 const scoreObject = (a: MatchablePost, b: MatchablePost): MatchSignal | null => {
@@ -364,8 +377,8 @@ const scoreLocation = (a: MatchablePost, b: MatchablePost): MatchSignal | null =
 
 const scoreTime = (a: MatchablePost, b: MatchablePost): MatchSignal | null => {
   // Prefer the event date typed by the user; fall back to when the post was created.
-  let timeA = parseTime(a.date);
-  let timeB = parseTime(b.date);
+  let timeA = parseEventTime(a);
+  let timeB = parseEventTime(b);
   if (timeA === null || timeB === null) {
     timeA = parseTime(a.createdAt);
     timeB = parseTime(b.createdAt);

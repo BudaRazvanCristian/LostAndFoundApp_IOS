@@ -16,6 +16,7 @@ import * as ImagePicker from "expo-image-picker";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import AppButton from "../../components/AppButton";
+import CategoryPicker from "../../components/CategoryPicker";
 import DateField from "../../components/DateField";
 import LocationField from "../../components/location/LocationField";
 import { PickedLocation, hasCoordinates } from "../../services/locationService";
@@ -224,7 +225,7 @@ const EditPostScreen: React.FC<EditPostScreenProps> = ({ navigation, route }) =>
 
             <View style={styles.field}>
               <Text style={styles.label}>Category</Text>
-              <TextInput style={styles.input} value={category} onChangeText={setCategory} />
+              <CategoryPicker value={category} onChange={setCategory} />
             </View>
 
             <View style={styles.field}>

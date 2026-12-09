@@ -104,6 +104,8 @@ const MainNavigator: React.FC = () => {
               options={{
                 title: "",
                 tabBarButton: renderAddPostTabButton,
+                // The create flow is full screen with its own close button and footer.
+                tabBarStyle: { display: "none" },
               }}
             />
             <Tab.Screen name="Inbox" component={ChatScreen} options={{ title: "Inbox" }} />
@@ -159,7 +161,8 @@ const styles = StyleSheet.create({
   addPostButtonWrapper: {
     alignItems: "center",
     justifyContent: "flex-start",
-    marginTop: -spacing.md,
+    // Raise the round button so its label lines up with the other tab labels.
+    marginTop: -26,
     flex: 1,
   },
   addPostButton: {
