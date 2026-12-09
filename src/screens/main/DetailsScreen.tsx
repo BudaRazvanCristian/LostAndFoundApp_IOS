@@ -23,6 +23,8 @@ import { MainStackParamList } from "../../navigation/MainNavigator";
 import { useAuth } from "../../context/AuthContext";
 import { useItems } from "../../context/ItemsContext";
 import * as apiService from "../../services/apiService";
+import { useUserLocation } from "../../context/LocationContext";
+import { distanceInKm, formatDistance, hasCoordinates } from "../../services/locationService";
 
 // Load react-native-maps defensively to avoid startup crash if native setup is incomplete.
 let mapsLib: any;
@@ -41,6 +43,7 @@ const DetailsScreen: React.FC<DetailsScreenProps> = ({ navigation, route }) => {
   const { item } = route.params;
   const { user } = useAuth();
   const { refreshItems } = useItems();
+  const { userLocation } = useUserLocation();
   const [isDeleting, setIsDeleting] = useState(false);
   const [isContacting, setIsContacting] = useState(false);
 
@@ -187,6 +190,24 @@ const DetailsScreen: React.FC<DetailsScreenProps> = ({ navigation, route }) => {
         },
       ],
     );
+  };
+
+  const distanceLabel =
+    userLocation && hasCoordinates(item) ? `${formatDistance(distanceInKm(userLocation, item))} away` : null;
+
+  const openDirections = async () => {
+    if (!hasCoordinates(item)) return;
+    const { latitude: lat, longitude: lng } = item;
+    const url =
+      Platform.OS === "ios"
+        ? `http://maps.apple.com/?daddr=${lat},${lng}&dirflg=w`
+        : `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=walking`;
+    try {
+      await Linking.openURL(url);
+    } catch (error) {
+      console.error("Failed to open directions:", error);
+      Alert.alert("Map unavailable", "Unable to open maps on this device.");
+    }
   };
 
   const openExternalMap = async () => {
@@ -350,13 +371,33 @@ const DetailsScreen: React.FC<DetailsScreenProps> = ({ navigation, route }) => {
                   </Text>
                 </View>
               )}
-              <Text style={styles.coordinatesText}>
-                Lat: {item.latitude.toFixed(6)} | Lng: {item.longitude.toFixed(6)}
-              </Text>
-              <Text style={styles.mapHintText}>Tap map or button below to open in Maps.</Text>
-              <Pressable onPress={openExternalMap} style={styles.openMapButton}>
-                <Text style={styles.openMapButtonText}>Open in Maps</Text>
-              </Pressable>
+              <View style={styles.placeRow}>
+                <View style={styles.placeIcon}>
+                  <Ionicons name="location" size={18} color={colors.primaryDark} />
+                </View>
+                <View style={styles.placeTextWrap}>
+                  <Text style={styles.placeText} numberOfLines={2}>
+                    {item.location}
+                  </Text>
+                  {distanceLabel ? <Text style={styles.placeDistance}>{distanceLabel}</Text> : null}
+                </View>
+              </View>
+              <View style={styles.mapActions}>
+                <Pressable
+                  onPress={openDirections}
+                  style={({ pressed }) => [styles.mapActionPrimary, pressed && styles.mapActionPressed]}
+                >
+                  <Ionicons name="navigate" size={16} color={colors.surface} />
+                  <Text style={styles.mapActionPrimaryText}>Directions</Text>
+                </Pressable>
+                <Pressable
+                  onPress={openExternalMap}
+                  style={({ pressed }) => [styles.mapActionSecondary, pressed && styles.mapActionPressed]}
+                >
+                  <Ionicons name="map-outline" size={16} color={colors.primaryDark} />
+                  <Text style={styles.mapActionSecondaryText}>Open in Maps</Text>
+                </Pressable>
+              </View>
             </>
           )}
 
@@ -630,29 +671,73 @@ const styles = StyleSheet.create({
     fontSize: 13,
     textAlign: "center",
   },
-  coordinatesText: {
-    fontSize: 12,
-    color: colors.textMuted,
-    marginBottom: spacing.xs,
+  placeRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    marginBottom: spacing.md,
   },
-  mapHintText: {
-    fontSize: 12,
-    color: colors.textMuted,
-    marginBottom: spacing.sm,
-  },
-  openMapButton: {
-    alignSelf: "flex-start",
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: radii.full,
+  placeIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: colors.primarySoft,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  placeTextWrap: {
+    flex: 1,
+  },
+  placeText: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: colors.text,
+  },
+  placeDistance: {
+    marginTop: 2,
+    fontSize: 13,
+    fontWeight: "600",
+    color: colors.primaryDark,
+  },
+  mapActions: {
+    flexDirection: "row",
+    gap: spacing.sm,
     marginBottom: spacing.lg,
   },
-  openMapButtonText: {
-    color: colors.primaryDark,
-    fontSize: 12,
+  mapActionPrimary: {
+    flex: 1,
+    height: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    borderRadius: radii.lg,
+    backgroundColor: colors.primary,
+  },
+  mapActionPrimaryText: {
+    fontSize: 14,
     fontWeight: "700",
-    letterSpacing: 0.2,
+    color: colors.surface,
+  },
+  mapActionSecondary: {
+    flex: 1,
+    height: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.primaryLight,
+    backgroundColor: colors.surface,
+  },
+  mapActionSecondaryText: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: colors.primaryDark,
+  },
+  mapActionPressed: {
+    opacity: 0.85,
   },
   ownerCard: {
     flexDirection: "row",

@@ -15,7 +15,10 @@ import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 
 import ItemCard from "../../components/ItemCard";
 import { colors } from "../../constants/colors";
+import { Ionicons } from "@expo/vector-icons";
 import { useItems } from "../../context/ItemsContext";
+import { useUserLocation } from "../../context/LocationContext";
+import { distanceLabelFor, sortByDistance } from "../../services/locationService";
 import * as apiService from "../../services/apiService";
 import { Item } from "../../types/item";
 import type { MainStackParamList } from "../../navigation/MainNavigator";
@@ -30,6 +33,8 @@ const LostItemsScreen: React.FC = () => {
   const [locationQuery, setLocationQuery] = useState("");
   const [searchItems, setSearchItems] = useState<Item[]>([]);
   const [isSearching, setIsSearching] = useState(false);
+  const { userLocation, isLocating, locateUser } = useUserLocation();
+  const [sortNearest, setSortNearest] = useState(false);
 
   // Determine layout based on route params or default to horizontal
   const layout = (route.params as any)?.layout || "horizontal";
@@ -85,7 +90,20 @@ const LostItemsScreen: React.FC = () => {
     };
   }, [categoryQuery, dateQuery, hasActiveFilters, locationQuery, titleQuery]);
 
-  const filteredLostItems = hasActiveFilters ? searchItems : lostItems;
+  const matchingItems = hasActiveFilters ? searchItems : lostItems;
+  const filteredLostItems = useMemo(
+    () => (sortNearest && userLocation ? sortByDistance(matchingItems, userLocation) : matchingItems),
+    [matchingItems, sortNearest, userLocation],
+  );
+
+  const chooseNearest = async () => {
+    if (userLocation) {
+      setSortNearest(true);
+      return;
+    }
+    const coords = await locateUser({ ask: true });
+    if (coords) setSortNearest(true);
+  };
 
   const openDetails = (item: Item) => {
     navigation.navigate("Details", { item });
@@ -164,6 +182,37 @@ const LostItemsScreen: React.FC = () => {
             )}
           </View>
 
+          <View style={styles.sortRow}>
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => setSortNearest(false)}
+              style={[styles.sortChip, !sortNearest && styles.sortChipActive]}
+            >
+              <Ionicons name="time-outline" size={14} color={!sortNearest ? colors.surface : colors.text} />
+              <Text style={[styles.sortChipText, !sortNearest && styles.sortChipTextActive]}>Newest</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={chooseNearest}
+              style={[styles.sortChip, sortNearest && styles.sortChipActive]}
+            >
+              {isLocating && !sortNearest ? (
+                <ActivityIndicator size="small" color={colors.primary} />
+              ) : (
+                <Ionicons name="navigate" size={14} color={sortNearest ? colors.surface : colors.text} />
+              )}
+              <Text style={[styles.sortChipText, sortNearest && styles.sortChipTextActive]}>Nearest</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => navigation.navigate("NearbyMap")}
+              style={[styles.sortChip, styles.mapChip]}
+            >
+              <Ionicons name="map" size={14} color={colors.primaryDark} />
+              <Text style={[styles.sortChipText, styles.mapChipText]}>Map</Text>
+            </TouchableOpacity>
+          </View>
+
           <View style={styles.divider} />
 
           {isLoading || isSearching ? (
@@ -208,6 +257,7 @@ const LostItemsScreen: React.FC = () => {
                   title={item.title}
                   imageUri={item.imageUri}
                   status={item.status}
+                  distanceLabel={distanceLabelFor(userLocation, item)}
                   onPress={() => openDetails(item)}
                 />
               )}
@@ -305,6 +355,42 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: colors.textMuted,
     lineHeight: 20,
+  },
+  sortRow: {
+    flexDirection: "row",
+    gap: 8,
+    marginTop: 14,
+  },
+  sortChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  sortChipActive: {
+    backgroundColor: colors.text,
+    borderColor: colors.text,
+  },
+  sortChipText: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: colors.text,
+  },
+  sortChipTextActive: {
+    color: colors.surface,
+  },
+  mapChip: {
+    marginLeft: "auto",
+    borderColor: colors.primaryLight,
+    backgroundColor: colors.primarySoft,
+  },
+  mapChipText: {
+    color: colors.primaryDark,
   },
   divider: {
     height: 1,

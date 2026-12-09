@@ -1,5 +1,6 @@
 import React from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 
 import { colors } from "../constants/colors";
 import { radii, shadows, spacing } from "../constants/spacing";
@@ -8,10 +9,12 @@ export interface ItemCardProps {
   title: string;
   imageUri: string;
   status?: string;
+  /** e.g. "1.2 km", shown under the title when the user's location is known. */
+  distanceLabel?: string | null;
   onPress?: () => void;
 }
 
-const ItemCard: React.FC<ItemCardProps> = ({ title, imageUri, status, onPress }) => {
+const ItemCard: React.FC<ItemCardProps> = ({ title, imageUri, status, distanceLabel, onPress }) => {
   return (
     <Pressable
       accessibilityRole="button"
@@ -28,6 +31,12 @@ const ItemCard: React.FC<ItemCardProps> = ({ title, imageUri, status, onPress })
         <Text style={styles.title} numberOfLines={2}>
           {title}
         </Text>
+        {distanceLabel ? (
+          <View style={styles.distanceRow}>
+            <Ionicons name="navigate" size={11} color={colors.textMuted} />
+            <Text style={styles.distanceText}>{distanceLabel}</Text>
+          </View>
+        ) : null}
       </View>
     </Pressable>
   );
@@ -59,6 +68,16 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: colors.text,
     lineHeight: 20,
+  },
+  distanceRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  distanceText: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: colors.textMuted,
   },
   badge: {
     alignSelf: "flex-start",

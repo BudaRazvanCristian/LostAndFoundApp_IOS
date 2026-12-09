@@ -16,6 +16,9 @@ import * as ImagePicker from "expo-image-picker";
 import * as ImageManipulator from "expo-image-manipulator";
 
 import AppButton from "../../components/AppButton";
+import DateField from "../../components/DateField";
+import LocationField from "../../components/location/LocationField";
+import type { PickedLocation } from "../../services/locationService";
 import { colors } from "../../constants/colors";
 import { radii, shadows, spacing } from "../../constants/spacing";
 import { useItems } from "../../context/ItemsContext";
@@ -27,26 +30,6 @@ import { analyzeItemImage, getPostMatches } from "../../services/apiService";
 import type { MainStackParamList } from "../../navigation/MainNavigator";
 import type { ItemAiAnalysis } from "../../types/ai";
 import { Item, ItemStatus } from "../../types/item";
-
-// Load react-native-maps defensively to avoid startup crash if native setup is incomplete.
-let mapsLib: any;
-try {
-  mapsLib = require("react-native-maps");
-} catch {
-  mapsLib = null;
-}
-
-const MapView = mapsLib?.default;
-const Marker = mapsLib?.Marker;
-
-type MapPressEvent = {
-  nativeEvent: {
-    coordinate: {
-      latitude: number;
-      longitude: number;
-    };
-  };
-};
 
 const statusOptions: ItemStatus[] = ["Lost", "Found"];
 
@@ -93,6 +76,9 @@ const AddPostScreen: React.FC = () => {
   const [location, setLocation] = useState("");
   const [latitude, setLatitude] = useState<number | null>(null);
   const [longitude, setLongitude] = useState<number | null>(null);
+  const [mapAddress, setMapAddress] = useState("");
+  // Last address we filled into "Place name" automatically, so we never overwrite the user's own text.
+  const autoPlaceNameRef = useRef("");
   const [date, setDate] = useState("");
   const [description, setDescription] = useState("");
   const [ownerName, setOwnerName] = useState(user?.displayName || "");
@@ -259,10 +245,19 @@ const AddPostScreen: React.FC = () => {
     }
   };
 
-  const handleMapPress = (event: MapPressEvent) => {
-    const { latitude: selectedLatitude, longitude: selectedLongitude } = event.nativeEvent.coordinate;
-    setLatitude(selectedLatitude);
-    setLongitude(selectedLongitude);
+  const pickedLocation: PickedLocation | null =
+    latitude !== null && longitude !== null
+      ? { latitude, longitude, address: mapAddress || location || "Pinned location" }
+      : null;
+
+  const handleLocationChange = (picked: PickedLocation) => {
+    setLatitude(picked.latitude);
+    setLongitude(picked.longitude);
+    setMapAddress(picked.address);
+    if (!location.trim() || location === autoPlaceNameRef.current) {
+      setLocation(picked.address);
+      autoPlaceNameRef.current = picked.address;
+    }
   };
 
   const submitPost = async () => {
@@ -272,7 +267,7 @@ const AddPostScreen: React.FC = () => {
     }
 
     if (!canSubmit || !imageUri || !imageUploadUri || latitude === null || longitude === null) {
-      Alert.alert("Complete the form", "Please add image, details and select location on map.");
+      Alert.alert("Complete the form", "Please add an image, the details and the location.");
       return;
     }
 
@@ -324,6 +319,8 @@ const AddPostScreen: React.FC = () => {
       setLocation("");
       setLatitude(null);
       setLongitude(null);
+      setMapAddress("");
+      autoPlaceNameRef.current = "";
       setDate("");
       setDescription("");
       setOwnerName(user?.displayName || "");
@@ -459,47 +456,37 @@ const AddPostScreen: React.FC = () => {
             </View>
 
             <View style={styles.field}>
-              <Text style={styles.label}>Location</Text>
-              <TextInput style={styles.input} placeholder="Where was it lost or found?" placeholderTextColor={colors.textSubtle} value={location} onChangeText={setLocation} />
+              <Text style={styles.label}>
+                {status === "Lost" ? "Where did you lose it?" : "Where did you find it?"}
+              </Text>
+              <LocationField
+                value={pickedLocation}
+                onChange={handleLocationChange}
+                pickerTitle={status === "Lost" ? "Where did you lose it?" : "Where did you find it?"}
+              />
             </View>
 
             <View style={styles.field}>
-              <Text style={styles.label}>Select on map</Text>
-              <Text style={styles.sectionText}>Tap on map to pin exact location.</Text>
-              {MapView ? (
-                <View style={styles.mapContainer}>
-                  <MapView
-                    style={styles.map}
-                    initialRegion={{
-                      latitude: latitude ?? 44.4268,
-                      longitude: longitude ?? 26.1025,
-                      latitudeDelta: 0.08,
-                      longitudeDelta: 0.08,
-                    }}
-                    onPress={handleMapPress}
-                  >
-                    {latitude !== null && longitude !== null && Marker ? (
-                      <Marker coordinate={{ latitude, longitude }} title="Selected location" />
-                    ) : null}
-                  </MapView>
-                </View>
-              ) : (
-                <View style={styles.mapUnavailableWrap}>
-                  <Text style={styles.mapUnavailableText}>
-                    Map module not ready. Rebuild app after native install.
-                  </Text>
-                </View>
-              )}
-              <Text style={styles.coordinatesText}>
-                {latitude !== null && longitude !== null
-                  ? `Lat: ${latitude.toFixed(6)}, Lng: ${longitude.toFixed(6)}`
-                  : "No location selected yet"}
+              <Text style={styles.label}>Place name</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="e.g. Central Library, 2nd floor"
+                placeholderTextColor={colors.textSubtle}
+                value={location}
+                onChangeText={setLocation}
+              />
+              <Text style={styles.helperText}>
+                Filled in from the map. Add details like a room, a bus line or a shop.
               </Text>
             </View>
 
             <View style={styles.field}>
-              <Text style={styles.label}>Date</Text>
-              <TextInput style={styles.input} placeholder="May 24, 2026" placeholderTextColor={colors.textSubtle} value={date} onChangeText={setDate} />
+              <Text style={styles.label}>{status === "Lost" ? "When did you lose it?" : "When did you find it?"}</Text>
+              <DateField
+                value={date}
+                onChange={setDate}
+                title={status === "Lost" ? "When did you lose it?" : "When did you find it?"}
+              />
             </View>
 
             <View style={styles.field}>
@@ -756,34 +743,7 @@ const styles = StyleSheet.create({
     minHeight: 120,
     paddingTop: 14,
   },
-  mapContainer: {
-    marginTop: spacing.sm,
-    borderRadius: radii.lg,
-    overflow: "hidden",
-    borderWidth: 1,
-    borderColor: colors.borderSoft,
-  },
-  map: {
-    width: "100%",
-    height: 200,
-  },
-  mapUnavailableWrap: {
-    marginTop: spacing.sm,
-    minHeight: 100,
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.borderSoft,
-    backgroundColor: colors.background,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: spacing.md,
-  },
-  mapUnavailableText: {
-    color: colors.textMuted,
-    fontSize: 13,
-    textAlign: "center",
-  },
-  coordinatesText: {
+  helperText: {
     marginTop: spacing.xs,
     color: colors.textMuted,
     fontSize: 12,

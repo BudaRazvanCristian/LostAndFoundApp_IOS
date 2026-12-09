@@ -6,6 +6,7 @@ import { enableScreens } from "react-native-screens";
 import { colors } from "./src/constants/colors";
 import { AuthProvider } from "./src/context/AuthContext";
 import { ItemsProvider } from "./src/context/ItemsContext";
+import { LocationProvider } from "./src/context/LocationContext";
 import RootNavigator from "./src/navigation/RootNavigator";
 
 const App: React.FC = () => {
@@ -15,8 +16,10 @@ const App: React.FC = () => {
     <SafeAreaProvider>
       <AuthProvider>
         <ItemsProvider>
-          <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
-          <RootNavigator />
+          <LocationProvider>
+            <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
+            <RootNavigator />
+          </LocationProvider>
         </ItemsProvider>
       </AuthProvider>
     </SafeAreaProvider>

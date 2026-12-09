@@ -13,6 +13,7 @@
   "dependencies": {
     "@expo/vector-icons": "^15.1.1",
     "@react-native-async-storage/async-storage": "^1.23.1",
+    "@react-native-community/datetimepicker": "8.6.0",
     "@react-native/new-app-screen": "0.83.6",
     "@react-navigation/bottom-tabs": "^7.16.1",
     "@react-navigation/native": "^7.2.4",
@@ -23,6 +24,7 @@
     "expo-font": "~55.0.7",
     "expo-image-manipulator": "~55.0.21",
     "expo-image-picker": "~55.0.20",
+    "expo-location": "~55.1.15",
     "expo-modules-core": "~55.0.25",
     "expo-notifications": "~55.0.23",
     "react": "19.2.7",

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import {
   Alert,
   Image,
@@ -16,6 +16,9 @@ import * as ImagePicker from "expo-image-picker";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import AppButton from "../../components/AppButton";
+import DateField from "../../components/DateField";
+import LocationField from "../../components/location/LocationField";
+import { PickedLocation, hasCoordinates } from "../../services/locationService";
 import { colors } from "../../constants/colors";
 import { radii, shadows, spacing } from "../../constants/spacing";
 import { useAuth } from "../../context/AuthContext";
@@ -36,6 +39,11 @@ const EditPostScreen: React.FC<EditPostScreenProps> = ({ navigation, route }) =>
   const [title, setTitle] = useState(item.title);
   const [category, setCategory] = useState(item.category);
   const [location, setLocation] = useState(item.location);
+  const [pickedLocation, setPickedLocation] = useState<PickedLocation | null>(
+    hasCoordinates(item) ? { latitude: item.latitude, longitude: item.longitude, address: item.location } : null,
+  );
+  // Last address filled into "Place name" automatically, so the user's own text is never overwritten.
+  const autoPlaceNameRef = useRef(item.location);
   const [date, setDate] = useState(item.date);
   const [description, setDescription] = useState(item.description);
   const [ownerName, setOwnerName] = useState(item.ownerName);
@@ -59,6 +67,14 @@ const EditPostScreen: React.FC<EditPostScreenProps> = ({ navigation, route }) =>
       ),
     [category, date, description, imageUri, location, ownerName, phoneNumber, title],
   );
+
+  const handleLocationChange = (picked: PickedLocation) => {
+    setPickedLocation(picked);
+    if (!location.trim() || location === autoPlaceNameRef.current) {
+      setLocation(picked.address);
+      autoPlaceNameRef.current = picked.address;
+    }
+  };
 
   const requestCameraPermission = async () => {
     const permission = await ImagePicker.requestCameraPermissionsAsync();
@@ -133,8 +149,8 @@ const EditPostScreen: React.FC<EditPostScreenProps> = ({ navigation, route }) =>
         status,
         category: category.trim(),
         location: location.trim(),
-        latitude: item.latitude,
-        longitude: item.longitude,
+        latitude: pickedLocation?.latitude ?? item.latitude,
+        longitude: pickedLocation?.longitude ?? item.longitude,
         date: date.trim(),
         description: description.trim(),
         ownerName: ownerName.trim(),
@@ -213,12 +229,31 @@ const EditPostScreen: React.FC<EditPostScreenProps> = ({ navigation, route }) =>
 
             <View style={styles.field}>
               <Text style={styles.label}>Location</Text>
-              <TextInput style={styles.input} value={location} onChangeText={setLocation} />
+              <LocationField
+                value={pickedLocation}
+                onChange={handleLocationChange}
+                pickerTitle={status === "Lost" ? "Where did you lose it?" : "Where did you find it?"}
+              />
             </View>
 
             <View style={styles.field}>
-              <Text style={styles.label}>Date</Text>
-              <TextInput style={styles.input} value={date} onChangeText={setDate} />
+              <Text style={styles.label}>Place name</Text>
+              <TextInput
+                style={styles.input}
+                value={location}
+                onChangeText={setLocation}
+                placeholder="e.g. Central Library, 2nd floor"
+                placeholderTextColor={colors.textSubtle}
+              />
+            </View>
+
+            <View style={styles.field}>
+              <Text style={styles.label}>{status === "Lost" ? "When did you lose it?" : "When did you find it?"}</Text>
+              <DateField
+                value={date}
+                onChange={setDate}
+                title={status === "Lost" ? "When did you lose it?" : "When did you find it?"}
+              />
             </View>
 
             <View style={styles.field}>

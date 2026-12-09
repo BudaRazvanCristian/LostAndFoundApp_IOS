@@ -34,7 +34,7 @@
 		<true/>
 	</dict>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string></string>
+	<string>Your location is used to pin where an item was lost or found and to show posts near you.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>This app needs camera access to let you take a photo for your post.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

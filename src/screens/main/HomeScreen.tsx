@@ -8,6 +8,8 @@ import ItemCard from "../../components/ItemCard";
 import ScreenContainer from "../../components/ScreenContainer";
 import { colors } from "../../constants/colors";
 import { useItems } from "../../context/ItemsContext";
+import { useUserLocation } from "../../context/LocationContext";
+import { distanceLabelFor } from "../../services/locationService";
 import { getPostStats } from "../../services/apiService";
 import { spacing, shadows } from "../../constants/spacing";
 import { Item } from "../../types/item";
@@ -17,6 +19,7 @@ const HomeScreen: React.FC = () => {
   const { lostItems, foundItems, refreshItems } = useItems();
   const navigation = useNavigation<NativeStackNavigationProp<MainStackParamList>>();
   const [returnedCount, setReturnedCount] = useState(0);
+  const { userLocation } = useUserLocation();
 
   useFocusEffect(
     useCallback(() => {
@@ -48,12 +51,20 @@ const HomeScreen: React.FC = () => {
             <Text style={styles.greeting}>Welcome back</Text>
             <Text style={styles.title}>Lost & Found</Text>
           </View>
-          <TouchableOpacity
-            style={[styles.iconButton, shadows.sm]}
-            activeOpacity={0.7}
-          >
-            <Ionicons name="notifications" size={20} color={colors.primary} />
-          </TouchableOpacity>
+          <View style={styles.headerActions}>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Explore posts on the map"
+              style={[styles.iconButton, shadows.sm]}
+              activeOpacity={0.7}
+              onPress={() => navigation.navigate("NearbyMap")}
+            >
+              <Ionicons name="map" size={20} color={colors.primary} />
+            </TouchableOpacity>
+            <TouchableOpacity style={[styles.iconButton, shadows.sm]} activeOpacity={0.7}>
+              <Ionicons name="notifications" size={20} color={colors.primary} />
+            </TouchableOpacity>
+          </View>
         </View>
 
         {returnedCount > 0 && (
@@ -88,6 +99,7 @@ const HomeScreen: React.FC = () => {
                 title={item.title}
                 imageUri={item.imageUri}
                 status={item.status}
+                distanceLabel={distanceLabelFor(userLocation, item)}
                 onPress={() => openDetails(item)}
               />
             )}
@@ -116,6 +128,7 @@ const HomeScreen: React.FC = () => {
                 title={item.title}
                 imageUri={item.imageUri}
                 status={item.status}
+                distanceLabel={distanceLabelFor(userLocation, item)}
                 onPress={() => openDetails(item)}
               />
             )}
@@ -130,6 +143,10 @@ const HomeScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
+  headerActions: {
+    flexDirection: "row",
+    gap: spacing.sm,
+  },
   screen: {
     backgroundColor: colors.background,
     paddingHorizontal: 0,

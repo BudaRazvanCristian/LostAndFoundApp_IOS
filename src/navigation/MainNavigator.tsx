@@ -13,6 +13,7 @@ import ProfileScreen from "../screens/main/ProfileScreen";
 import DetailsScreen from "../screens/main/DetailsScreen";
 import ChatThreadScreen from "../screens/main/ChatThreadScreen";
 import EditPostScreen from "../screens/main/EditPostScreen";
+import NearbyMapScreen from "../screens/main/NearbyMapScreen";
 import { colors } from "../constants/colors";
 import { radii, shadows, spacing } from "../constants/spacing";
 import { Item } from "../types/item";
@@ -32,6 +33,7 @@ export type MainStackParamList = {
   EditPost: { item: Item };
   AllLostItems: { layout: "vertical" };
   AllFoundItems: { layout: "vertical" };
+  NearbyMap: undefined;
 };
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
@@ -112,6 +114,7 @@ const MainNavigator: React.FC = () => {
       <Stack.Screen name="Details" component={DetailsScreen} options={{ headerShown: false }} />
       <Stack.Screen name="ChatThread" component={ChatThreadScreen} options={{ headerShown: false }} />
       <Stack.Screen name="EditPost" component={EditPostScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="NearbyMap" component={NearbyMapScreen} options={{ headerShown: false }} />
       <Stack.Screen
         name="AllLostItems"
         component={LostItemsScreen}
