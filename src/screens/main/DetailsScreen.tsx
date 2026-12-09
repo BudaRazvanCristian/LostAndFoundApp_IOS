@@ -1,9 +1,9 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Animated,
   Image,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -13,6 +13,7 @@ import {
 } from "react-native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Ionicons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AppButton from "../../components/AppButton";
 import MatchCard from "../../components/MatchCard";
 import type { PostMatch } from "../../types/match";
@@ -36,6 +37,8 @@ try {
 const MapView = mapsLib?.default;
 const Marker = mapsLib?.Marker;
 
+const HERO_HEIGHT = 320;
+
 type DetailsScreenProps = NativeStackScreenProps<MainStackParamList, "Details">;
 
 const DetailsScreen: React.FC<DetailsScreenProps> = ({ navigation, route }) => {
@@ -43,6 +46,14 @@ const DetailsScreen: React.FC<DetailsScreenProps> = ({ navigation, route }) => {
   const { user } = useAuth();
   const { refreshItems } = useItems();
   const { userLocation } = useUserLocation();
+  const insets = useSafeAreaInsets();
+  // Drives the top bar: transparent over the photo, solid with the title once the photo scrolls away.
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const headerOpacity = scrollY.interpolate({
+    inputRange: [HERO_HEIGHT - 120, HERO_HEIGHT - 40],
+    outputRange: [0, 1],
+    extrapolate: "clamp",
+  });
   const [isDeleting, setIsDeleting] = useState(false);
   const [isContacting, setIsContacting] = useState(false);
 
@@ -245,17 +256,16 @@ const DetailsScreen: React.FC<DetailsScreenProps> = ({ navigation, route }) => {
 
   return (
     <View style={styles.screen}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+      <Animated.ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.sm }]}
+        scrollEventThrottle={16}
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
+          useNativeDriver: true,
+        })}
+      >
         <View style={styles.heroWrap}>
           <Image source={{ uri: item.imageUri }} style={styles.heroImage} />
-
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => navigation.goBack()}
-            style={({ pressed }) => [styles.backButton, pressed && styles.backButtonPressed]}
-          >
-            <Ionicons name="chevron-back" size={20} color={colors.text} />
-          </Pressable>
 
           <View style={[styles.statusBadge, isResolved && styles.statusBadgeResolved]}>
             <Text style={styles.statusBadgeText}>{isResolved ? "Returned" : item.status}</Text>
@@ -484,7 +494,30 @@ const DetailsScreen: React.FC<DetailsScreenProps> = ({ navigation, route }) => {
             </>
           )}
         </View>
-      </ScrollView>
+      </Animated.ScrollView>
+
+      {/* Top bar stays put so "back" is always one tap away. */}
+      <View pointerEvents="box-none" style={[styles.topBar, { paddingTop: insets.top }]}>
+        <Animated.View
+          pointerEvents="none"
+          style={[styles.topBarBackground, { opacity: headerOpacity }]}
+        />
+        <View pointerEvents="box-none" style={styles.topBarRow}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Back"
+            hitSlop={8}
+            onPress={() => navigation.goBack()}
+            style={({ pressed }) => [styles.backButton, pressed && styles.backButtonPressed]}
+          >
+            <Ionicons name="chevron-back" size={22} color={colors.text} />
+          </Pressable>
+          <Animated.Text style={[styles.topBarTitle, { opacity: headerOpacity }]} numberOfLines={1}>
+            {item.title}
+          </Animated.Text>
+          <View style={styles.topBarSpacer} />
+        </View>
+      </View>
     </View>
   );
 };
@@ -505,22 +538,48 @@ const styles = StyleSheet.create({
   },
   heroImage: {
     width: "100%",
-    height: 320,
+    height: HERO_HEIGHT,
     borderRadius: radii.xl,
     backgroundColor: colors.borderSoft,
   },
-  backButton: {
+  topBar: {
     position: "absolute",
-    top: 16,
-    left: 16,
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    top: 0,
+    left: 0,
+    right: 0,
+  },
+  topBarBackground: {
+    ...StyleSheet.absoluteFillObject,
     backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.borderSoft,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.borderSoft,
+    ...shadows.sm,
+  },
+  topBarRow: {
+    height: 56,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: spacing.lg + spacing.sm,
+    gap: spacing.md,
+  },
+  topBarTitle: {
+    flex: 1,
+    textAlign: "center",
+    fontSize: 16,
+    fontWeight: "700",
+    color: colors.text,
+  },
+  topBarSpacer: {
+    width: 40,
+  },
+  backButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.surface,
     alignItems: "center",
     justifyContent: "center",
+    ...shadows.sm,
   },
   backButtonPressed: {
     opacity: 0.85,

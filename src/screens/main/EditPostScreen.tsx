@@ -4,6 +4,7 @@ import {
   Image,
   KeyboardAvoidingView,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -12,6 +13,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 
@@ -172,10 +174,23 @@ const EditPostScreen: React.FC<EditPostScreenProps> = ({ navigation, route }) =>
   return (
     <SafeAreaView style={styles.safeArea}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        {/* Fixed top bar so "back" is reachable from anywhere in the form. */}
+        <View style={styles.topBar}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Back"
+            hitSlop={8}
+            onPress={() => navigation.goBack()}
+            style={({ pressed }) => [styles.backButton, pressed && styles.backButtonPressed]}
+          >
+            <Ionicons name="chevron-back" size={22} color={colors.text} />
+          </Pressable>
+          <Text style={styles.topBarTitle}>Edit post</Text>
+          <View style={styles.topBarSpacer} />
+        </View>
+
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
           <View style={styles.header}>
-            <Text style={styles.badge}>Update</Text>
-            <Text style={styles.title}>Edit Post</Text>
             <Text style={styles.subtitle}>Only the post owner can update this announcement.</Text>
           </View>
 
@@ -305,9 +320,40 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
+  topBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.borderSoft,
+    backgroundColor: colors.background,
+  },
+  backButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.surface,
+    ...shadows.sm,
+  },
+  backButtonPressed: {
+    opacity: 0.85,
+  },
+  topBarTitle: {
+    flex: 1,
+    textAlign: "center",
+    fontSize: 16,
+    fontWeight: "700",
+    color: colors.text,
+  },
+  topBarSpacer: {
+    width: 40,
+  },
   content: {
     paddingHorizontal: spacing.xxxl,
-    paddingTop: spacing.xxxl,
+    paddingTop: spacing.lg,
     paddingBottom: spacing.huge,
   },
   header: {
